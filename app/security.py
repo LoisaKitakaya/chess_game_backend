@@ -9,37 +9,37 @@ from app.extensions import redis_client
 load_dotenv()
 
 
-def store_user_session(user_id):
+def store_user_session(user_id, sid):
     try:
-        redis_client.set(f"user:{user_id}:online", "1", ex=300)
-        
+        redis_client.set(f"user:{user_id}:online", sid, ex=3600)
+
         return True
-        
+
     except RedisError as e:
         logging.error(f"Failed to store session for user {user_id}: {e}")
-        
+
         raise
 
 
 def get_user_session(user_id):
     try:
-        return redis_client.exists(f"user:{user_id}:online")
-    
+        return redis_client.get(f"user:{user_id}:online")
+
     except RedisError as e:
         logging.error(f"Failed to check session for user {user_id}: {e}")
-        
+
         return False
 
 
 def delete_user_session(user_id):
     try:
         redis_client.delete(f"user:{user_id}:online")
-        
+
         return True
-        
+
     except RedisError as e:
         logging.error(f"Failed to delete session for user {user_id}: {e}")
-        
+
         raise
 
 
@@ -54,7 +54,11 @@ def is_authenticated(func):
             raise Exception("Access denied! No token provided!")
 
         try:
-            payload = jwt.decode(token, os.getenv("ARIADNE_SECRET_KEY"), algorithms=["HS256"],)
+            payload = jwt.decode(
+                token,
+                os.getenv("ARIADNE_SECRET_KEY"),
+                algorithms=["HS256"],
+            )
 
             user_id = payload["user_id"]
 
