@@ -26,6 +26,10 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class UpgradeGuestRequest(RegisterRequest):
+    """Payload for converting an ephemeral guest account into a registered account."""
+
+
 class UserSummary(BaseModel):
     """Public player summary returned in auth, leaderboard, and game cards."""
 
@@ -33,6 +37,7 @@ class UserSummary(BaseModel):
 
     id: UUID
     username: str
+    is_guest: bool = False
     elo: int
     rank: str
     wins: int

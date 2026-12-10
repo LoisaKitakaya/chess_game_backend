@@ -35,6 +35,7 @@ async def get_leaderboard(
     """Return players ordered by Elo rating descending."""
     stmt = (
         select(User)
+        .where(User.is_guest.is_(False))
         .order_by(User.elo.desc(), User.wins.desc(), User.username.asc())
         .limit(limit)
         .offset(offset)

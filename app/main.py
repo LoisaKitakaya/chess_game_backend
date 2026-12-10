@@ -15,6 +15,7 @@ from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.db.base import dispose_database, get_engine
+from app.game.ai_engine import shutdown_ai_engine
 from app.realtime.server import create_socketio_server
 from app.redis.client import close_redis, get_redis
 
@@ -28,6 +29,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     configure_logging(debug=settings.debug)
     logger.info("Starting %s in %s mode", settings.app_name, settings.environment)
     yield
+    await shutdown_ai_engine()
     await close_redis()
     await dispose_database()
     logger.info("Shutdown complete")

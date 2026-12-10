@@ -55,6 +55,10 @@ class GameSummary(BaseModel):
     termination_reason: str | None
     fen: str
     pgn: str
+    white_elo_before: int | None = None
+    white_elo_after: int | None = None
+    black_elo_before: int | None = None
+    black_elo_after: int | None = None
     created_at: datetime
     started_at: datetime | None
     ended_at: datetime | None

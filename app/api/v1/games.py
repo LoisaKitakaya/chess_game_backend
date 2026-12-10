@@ -11,6 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.v1.deps import get_current_user
 from app.db.base import get_db_session
 from app.db.models import Game, User
+from app.game.service import get_game_service
+from app.realtime.server import get_socketio
 from app.schemas.game import CreateAiGameRequest, CreatePvpGameRequest, GameSummary
 
 router = APIRouter(prefix="/games", tags=["games"])
@@ -133,6 +135,12 @@ async def create_pvp_game(
     db: AsyncSession = Depends(get_db_session),
 ) -> GameSummary:
     """Create a new waiting PvP game and assign the creator's preferred color."""
+    if current_user.is_guest and payload.variant == "ranked":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Create a free account to play Ranked games.",
+        )
+
     color = _assign_creator_color(payload.color_preference)
     game = Game(
         white_player_id=current_user.id if color == "white" else None,
@@ -192,6 +200,11 @@ async def join_pvp_game(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Cannot join an AI game as a second player",
         )
+    if current_user.is_guest and game.variant == "ranked":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Create a free account to join Ranked games.",
+        )
     if current_user.id in (game.white_player_id, game.black_player_id):
         return GameSummary.model_validate(game)
     if game.status != "waiting":
@@ -214,6 +227,16 @@ async def join_pvp_game(
     game.started_at = datetime.now(UTC)
     await db.commit()
     await db.refresh(game)
+
+    live_state = await get_game_service().sync_player_joined(game)
+    sio = get_socketio()
+    if sio is not None:
+        await sio.emit(
+            "game_state",
+            live_state.to_client_payload(),
+            room=f"game:{game.id}",
+        )
+
     return GameSummary.model_validate(game)
 
 
