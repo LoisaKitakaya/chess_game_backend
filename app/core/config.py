@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Annotated
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
@@ -59,6 +59,19 @@ class Settings(BaseSettings):
                 return [item.strip() for item in raw.split(",") if item.strip()]
             return [item.strip() for item in raw.split() if item.strip()]
         raise ValueError("CORS_ORIGINS must be a string or list of strings")
+
+    @model_validator(mode="after")
+    def validate_production_safety(self) -> "Settings":
+        """Fail fast on insecure defaults when ENVIRONMENT=production."""
+        if self.environment.lower() == "production":
+            lowered_secret = self.secret_key.lower()
+            if "replace-this" in lowered_secret or "dev-only" in lowered_secret:
+                raise ValueError("SECRET_KEY must be replaced with a secure value in production")
+            if "*" in self.cors_origins:
+                raise ValueError("Wildcard '*' CORS_ORIGINS is not allowed in production")
+            if self.debug:
+                raise ValueError("DEBUG must be false in production")
+        return self
 
 
 @lru_cache

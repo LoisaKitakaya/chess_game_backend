@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.deps import get_current_user
+from app.core.rate_limit import rate_limit
 from app.core.security import create_access_token, hash_password, verify_password
 from app.db.base import get_db_session
 from app.db.models import User
@@ -23,7 +24,12 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-@router.post("/register", response_model=AuthTokenResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/register",
+    response_model=AuthTokenResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit("auth_register", max_requests=15, window_seconds=60))],
+)
 async def register(
     payload: RegisterRequest,
     db: AsyncSession = Depends(get_db_session),
@@ -53,7 +59,12 @@ async def register(
     return AuthTokenResponse(access_token=token, user=UserSummary.model_validate(user))
 
 
-@router.post("/guest", response_model=AuthTokenResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/guest",
+    response_model=AuthTokenResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit("auth_guest", max_requests=15, window_seconds=60))],
+)
 async def create_guest_session(
     db: AsyncSession = Depends(get_db_session),
 ) -> AuthTokenResponse:
@@ -81,7 +92,11 @@ async def create_guest_session(
     return AuthTokenResponse(access_token=token, user=UserSummary.model_validate(user))
 
 
-@router.post("/upgrade", response_model=AuthTokenResponse)
+@router.post(
+    "/upgrade",
+    response_model=AuthTokenResponse,
+    dependencies=[Depends(rate_limit("auth_upgrade", max_requests=15, window_seconds=60))],
+)
 async def upgrade_guest_account(
     payload: UpgradeGuestRequest,
     current_user: User = Depends(get_current_user),
@@ -120,7 +135,11 @@ async def upgrade_guest_account(
     )
 
 
-@router.post("/login", response_model=AuthTokenResponse)
+@router.post(
+    "/login",
+    response_model=AuthTokenResponse,
+    dependencies=[Depends(rate_limit("auth_login", max_requests=15, window_seconds=60))],
+)
 async def login(
     payload: LoginRequest,
     db: AsyncSession = Depends(get_db_session),

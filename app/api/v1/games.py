@@ -9,6 +9,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.deps import get_current_user
+from app.core.rate_limit import rate_limit
 from app.db.base import get_db_session
 from app.db.models import Game, User
 from app.game.service import get_game_service
@@ -128,7 +129,12 @@ async def list_my_ended_ai_games(
     return [GameSummary.model_validate(game) for game in result.scalars().all()]
 
 
-@router.post("/pvp", response_model=GameSummary, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/pvp",
+    response_model=GameSummary,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit("create_game", max_requests=20, window_seconds=60))],
+)
 async def create_pvp_game(
     payload: CreatePvpGameRequest,
     current_user: User = Depends(get_current_user),
@@ -158,7 +164,12 @@ async def create_pvp_game(
     return GameSummary.model_validate(game)
 
 
-@router.post("/ai", response_model=GameSummary, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/ai",
+    response_model=GameSummary,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit("create_game", max_requests=20, window_seconds=60))],
+)
 async def create_ai_game(
     payload: CreateAiGameRequest,
     current_user: User = Depends(get_current_user),
